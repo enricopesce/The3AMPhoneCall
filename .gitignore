@@ -1,0 +1,16 @@
+# Terraform files
+*.tfstate
+*.tfstate.*
+.terraform/
+.terraform.lock.hcl
+
+# SSH keys (keep local only)
+*.pem
+*.ppk
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db

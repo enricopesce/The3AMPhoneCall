@@ -1,0 +1,6 @@
+compartment_ocid = "ocid1.compartment.oc1..aaaaaaaawdnpqa74qyku5mzjk3httbooikrw67cbutdsohf2ljxkdyjvbala"
+region = "eu-frankfurt-1"
+instance_shape = "VM.Standard.E4.Flex"
+instance_ocpus = 1
+instance_memory_gb = 6
+ssh_public_key_path = "./id_rsa.pub"
