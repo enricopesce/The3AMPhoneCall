@@ -44,3 +44,21 @@ variable "enable_dr" {
   type        = bool
   default     = true
 }
+
+variable "dns_zone_name" {
+  description = "DNS zone name for the healthcare application (e.g., healthcare-demo.com). Leave empty to use IP addresses only."
+  type        = string
+  default     = ""
+}
+
+variable "primary_subdomain" {
+  description = "Subdomain for primary region"
+  type        = string
+  default     = "primary"
+}
+
+variable "dr_subdomain" {
+  description = "Subdomain for DR region"
+  type        = string
+  default     = "dr"
+}

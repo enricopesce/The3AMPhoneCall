@@ -114,3 +114,60 @@ resource "oci_disaster_recovery_dr_protection_group" "dr" {
   
   depends_on = [oci_disaster_recovery_dr_protection_group.primary]
 }
+
+# DNS Zone (optional - create only if dns_zone_name is provided)
+resource "oci_dns_zone" "healthcare" {
+  count          = var.dns_zone_name != "" ? 1 : 0
+  provider       = oci.primary
+  compartment_id = var.compartment_ocid
+  name           = var.dns_zone_name
+  zone_type      = "PRIMARY"
+}
+
+# DNS A Records for Primary Region
+resource "oci_dns_rrset" "primary" {
+  count           = var.dns_zone_name != "" ? 1 : 0
+  provider        = oci.primary
+  zone_name_or_id = oci_dns_zone.healthcare[0].name
+  domain          = "${var.primary_subdomain}.${var.dns_zone_name}"
+  rtype           = "A"
+  
+  items {
+    domain = "${var.primary_subdomain}.${var.dns_zone_name}"
+    rtype  = "A"
+    rdata  = module.primary_infrastructure.vm_public_ip
+    ttl    = 300
+  }
+}
+
+# DNS A Records for DR Region
+resource "oci_dns_rrset" "dr" {
+  count           = var.dns_zone_name != "" && var.enable_dr ? 1 : 0
+  provider        = oci.primary  # DNS records are managed from primary region
+  zone_name_or_id = oci_dns_zone.healthcare[0].name
+  domain          = "${var.dr_subdomain}.${var.dns_zone_name}"
+  rtype           = "A"
+  
+  items {
+    domain = "${var.dr_subdomain}.${var.dns_zone_name}"
+    rtype  = "A"
+    rdata  = module.dr_infrastructure[0].vm_public_ip
+    ttl    = 300
+  }
+}
+
+# Main application DNS record (points to primary by default)
+resource "oci_dns_rrset" "main" {
+  count           = var.dns_zone_name != "" ? 1 : 0
+  provider        = oci.primary
+  zone_name_or_id = oci_dns_zone.healthcare[0].name
+  domain          = var.dns_zone_name
+  rtype           = "A"
+  
+  items {
+    domain = var.dns_zone_name
+    rtype  = "A"
+    rdata  = module.primary_infrastructure.vm_public_ip
+    ttl    = 300
+  }
+}

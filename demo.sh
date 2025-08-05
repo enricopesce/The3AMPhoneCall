@@ -15,10 +15,21 @@ NC='\033[0m'
 get_info() {
     PRIMARY_URL=$(terraform output -raw primary_url 2>/dev/null || echo "Not deployed")
     DR_URL=$(terraform output -raw dr_url 2>/dev/null || echo "Not deployed")
+    MAIN_URL=$(terraform output -raw main_url 2>/dev/null || echo "Not deployed")
+    DNS_ZONE=$(terraform output -raw dns_zone_name 2>/dev/null || echo "Not configured")
     
     echo "🛡️  Service: OCI Full Stack Disaster Recovery"
-    echo "🌍 Primary: eu-milan-1 - $PRIMARY_URL"
-    echo "🌍 DR: eu-frankfurt-1 - $DR_URL"
+    
+    if [ "$DNS_ZONE" != "Not configured" ] && [ "$DNS_ZONE" != "" ]; then
+        echo "🌐 DNS Zone: $DNS_ZONE"
+        echo "🏥 Main Application: $MAIN_URL"
+        echo "🌍 Primary: eu-milan-1 - $PRIMARY_URL"
+        echo "🌍 DR: eu-frankfurt-1 - $DR_URL"
+    else
+        echo "🌍 Primary: eu-milan-1 - $PRIMARY_URL"
+        echo "🌍 DR: eu-frankfurt-1 - $DR_URL"
+        echo "ℹ️  Using IP addresses (DNS not configured)"
+    fi
     echo ""
 }
 
@@ -75,9 +86,48 @@ show_menu() {
     echo "1. Check system health"
     echo "2. Show DR features"
     echo "3. Simulate failover"
-    echo "4. Open primary application"
-    echo "5. Open DR application"
-    echo "6. Exit"
+    if [ "$DNS_ZONE" != "Not configured" ] && [ "$DNS_ZONE" != "" ]; then
+        echo "4. Open main application (${MAIN_URL})"
+        echo "5. Open primary application (${PRIMARY_URL})"
+        echo "6. Open DR application (${DR_URL})"
+        echo "7. Show DNS information"
+        echo "8. Exit"
+    else
+        echo "4. Open primary application"
+        echo "5. Open DR application"
+        echo "6. Exit"
+    fi
+    echo ""
+}
+
+# Show DNS information
+show_dns_info() {
+    echo -e "${BLUE}🌐 DNS Configuration:${NC}"
+    echo "Zone Name: $DNS_ZONE"
+    echo "Main URL: $MAIN_URL"
+    echo "Primary URL: $PRIMARY_URL"
+    echo "DR URL: $DR_URL"
+    echo ""
+    
+    if [ "$DNS_ZONE" != "Not configured" ] && [ "$DNS_ZONE" != "" ]; then
+        echo -e "${BLUE}DNS Records Created:${NC}"
+        echo "✅ $DNS_ZONE → Primary region"
+        echo "✅ primary.$DNS_ZONE → Primary region"
+        echo "✅ dr.$DNS_ZONE → DR region"
+        echo ""
+        
+        # Show nameservers if available
+        local nameservers
+        nameservers=$(terraform output -json dns_zone_nameservers 2>/dev/null | jq -r '.[]?' 2>/dev/null | head -2)
+        if [ -n "$nameservers" ]; then
+            echo -e "${BLUE}DNS Zone Nameservers:${NC}"
+            echo "$nameservers" | while read -r ns; do
+                [ -n "$ns" ] && echo "  $ns"
+            done
+            echo ""
+            echo -e "${YELLOW}Note: Configure your domain registrar to use these nameservers${NC}"
+        fi
+    fi
     echo ""
 }
 
@@ -87,18 +137,38 @@ main() {
     
     while true; do
         show_menu
-        read -p "Select (1-6): " choice
+        if [ "$DNS_ZONE" != "Not configured" ] && [ "$DNS_ZONE" != "" ]; then
+            read -p "Select (1-8): " choice
+        else
+            read -p "Select (1-6): " choice
+        fi
         echo ""
         
-        case $choice in
-            1) check_health ;;
-            2) show_features ;;
-            3) simulate_failover ;;
-            4) echo -e "${GREEN}Primary: $PRIMARY_URL${NC}" ;;
-            5) echo -e "${GREEN}DR: $DR_URL${NC}" ;;
-            6) echo -e "${GREEN}Demo completed!${NC}"; exit 0 ;;
-            *) echo -e "${RED}Invalid option${NC}" ;;
-        esac
+        if [ "$DNS_ZONE" != "Not configured" ] && [ "$DNS_ZONE" != "" ]; then
+            # DNS-enabled menu
+            case $choice in
+                1) check_health ;;
+                2) show_features ;;
+                3) simulate_failover ;;
+                4) echo -e "${GREEN}Main Application: $MAIN_URL${NC}" ;;
+                5) echo -e "${GREEN}Primary: $PRIMARY_URL${NC}" ;;
+                6) echo -e "${GREEN}DR: $DR_URL${NC}" ;;
+                7) show_dns_info ;;
+                8) echo -e "${GREEN}Demo completed!${NC}"; exit 0 ;;
+                *) echo -e "${RED}Invalid option${NC}" ;;
+            esac
+        else
+            # IP-only menu
+            case $choice in
+                1) check_health ;;
+                2) show_features ;;
+                3) simulate_failover ;;
+                4) echo -e "${GREEN}Primary: $PRIMARY_URL${NC}" ;;
+                5) echo -e "${GREEN}DR: $DR_URL${NC}" ;;
+                6) echo -e "${GREEN}Demo completed!${NC}"; exit 0 ;;
+                *) echo -e "${RED}Invalid option${NC}" ;;
+            esac
+        fi
         
         echo ""
         read -p "Press Enter to continue..."
