@@ -3,8 +3,14 @@ variable "compartment_ocid" {
   type        = string
 }
 
-variable "region" {
-  description = "The OCI region"
+variable "primary_region" {
+  description = "The primary OCI region"
+  type        = string
+  default     = "eu-milan-1"
+}
+
+variable "dr_region" {
+  description = "The DR OCI region"
   type        = string
   default     = "eu-frankfurt-1"
 }
@@ -30,5 +36,11 @@ variable "instance_memory_gb" {
 variable "ssh_public_key_path" {
   description = "The path to the SSH public key"
   type        = string
-  default     = "~/.ssh/id_rsa.pub"
+  default     = "./id_rsa.pub"
+}
+
+variable "enable_dr" {
+  description = "Enable disaster recovery setup"
+  type        = bool
+  default     = true
 }

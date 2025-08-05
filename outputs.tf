@@ -1,20 +1,40 @@
-output "vm_public_ip" {
-  description = "The public IP address of the healthcare demo VM"
-  value       = oci_core_instance.healthcare_vm.public_ip
+# Primary Region Outputs
+output "primary_url" {
+  description = "Primary application URL"
+  value       = module.primary_infrastructure.application_url
 }
 
-output "vm_private_ip" {
-  description = "The private IP address of the healthcare demo VM"
-  value       = oci_core_instance.healthcare_vm.private_ip
+output "primary_ssh" {
+  description = "SSH command for primary region"
+  value       = module.primary_infrastructure.ssh_command
 }
 
-output "application_url" {
-  description = "The URL to access the healthcare application"
-  value       = "http://${oci_core_instance.healthcare_vm.public_ip}:5000"
+# DR Region Outputs
+output "dr_url" {
+  description = "DR application URL"
+  value       = var.enable_dr ? module.dr_infrastructure[0].application_url : "DR not enabled"
 }
 
-output "ssh_command" {
-  description = "Command to SSH into the VM"
-  value       = "ssh opc@${oci_core_instance.healthcare_vm.public_ip}"
+output "dr_ssh" {
+  description = "SSH command for DR region"
+  value       = var.enable_dr ? module.dr_infrastructure[0].ssh_command : "DR not enabled"
 }
 
+# Full Stack DR Summary
+output "fsdr_summary" {
+  description = "Full Stack Disaster Recovery summary"
+  value = {
+    service = "OCI Full Stack Disaster Recovery"
+    primary = {
+      region = var.primary_region
+      url    = module.primary_infrastructure.application_url
+      role   = "PRIMARY"
+    }
+    dr = var.enable_dr ? {
+      region = var.dr_region
+      url    = module.dr_infrastructure[0].application_url
+      role   = "STANDBY"
+    } : null
+    status = var.enable_dr ? "Active" : "Disabled"
+  }
+}
